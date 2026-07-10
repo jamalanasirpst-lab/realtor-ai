@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Set up your account — RealtorAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0D1B2A; --blueprint: #1B4965; --line: #5FA8D3;
+    --paper: #F7F5F0; --signal: #E8871E; --graphite: #1C1C1C;
+    --line-faint: rgba(27,73,101,0.14);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', system-ui, sans-serif; background: var(--paper); color: var(--graphite);
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background-image: linear-gradient(rgba(27,73,101,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(27,73,101,0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  .card { background: white; border: 1px solid var(--blueprint); width: 420px; max-width: calc(100vw - 32px); padding: 32px 28px; }
+  .logo { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 19px; margin-bottom: 4px; }
+  .logo span { color: var(--signal); }
+  .sub { font-size: 13px; color: #666; margin-bottom: 24px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--blueprint); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; }
+  .field input, .field select { width: 100%; padding: 11px 12px; border: 1px solid var(--line-faint); font-family: 'Inter', sans-serif; font-size: 14px; outline: none; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button.primary { width: 100%; background: var(--signal); color: white; border: none; padding: 12px; font-weight: 600; font-size: 14px; cursor: pointer; margin-top: 6px; }
+  button.primary:hover { background: #cf7415; }
+  button.primary:disabled { opacity: 0.5; cursor: default; }
+  .status { font-size: 13px; margin-top: 14px; text-align: center; display: none; }
+  .status.error { color: #B3441E; display: block; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo">Realtor<span>AI</span></div>
+  <div class="sub">One quick step — tell us about your brokerage.</div>
+
+  <div class="field"><label>Your full name</label><input id="f-name" type="text" placeholder="Jamal Nasir" /></div>
+  <div class="field"><label>Brokerage / agency name</label><input id="f-agency" type="text" placeholder="Coastal Realty" /></div>
+  <div class="row-2">
+    <div class="field">
+      <label>Province</label>
+      <select id="f-province"><option>NS</option><option>NB</option><option>NL</option><option>PE</option><option>ON</option><option>QC</option><option>BC</option><option>AB</option><option>MB</option><option>SK</option></select>
+    </div>
+    <div class="field"><label>License # (optional)</label><input id="f-license" type="text" placeholder="12345" /></div>
+  </div>
+
+  <button class="primary" id="submit-btn">Create my dashboard</button>
+  <div class="status" id="status-msg"></div>
+</div>
+
+<script type="module">
+  import { supabase, requireSession } from './shared/auth.js';
+
+  const session = await requireSession();
+  if (!session) throw new Error('redirecting to login');
+
+  // Pre-fill name from email if we can
+  document.getElementById('f-name').value = session.user.email?.split('@')[0] ?? '';
+
+  document.getElementById('submit-btn').addEventListener('click', async () => {
+    const full_name = document.getElementById('f-name').value.trim();
+    const agencyName = document.getElementById('f-agency').value.trim();
+    const province = document.getElementById('f-province').value;
+    const license = document.getElementById('f-license').value.trim();
+    const status = document.getElementById('status-msg');
+
+    if (!full_name || !agencyName) {
+      status.textContent = 'Please fill in your name and agency name.';
+      status.className = 'status error';
+      return;
+    }
+
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true;
+    btn.textContent = 'Setting up…';
+
+    try {
+      // 1. Create the agency (starts on a 14-day trial per the schema default)
+      const { data: agency, error: agencyErr } = await supabase
+        .from('agencies')
+        .insert({ name: agencyName, province })
+        .select()
+        .single();
+      if (agencyErr) throw agencyErr;
+
+      // 2. Create the agent profile, linked to the auth user's id
+      const { error: agentErr } = await supabase
+        .from('agents')
+        .insert({
+          id: session.user.id,
+          agency_id: agency.id,
+          full_name,
+          email: session.user.email,
+          license_number: license || null,
+          role: 'admin', // first user at a new agency is the admin
+        });
+      if (agentErr) throw agentErr;
+
+      window.location.href = 'dashboard.html';
+    } catch (err) {
+      console.error(err);
+      status.textContent = 'Something went wrong setting up your account — please try again.';
+      status.className = 'status error';
+      btn.disabled = false;
+      btn.textContent = 'Create my dashboard';
+    }
+  });
+</script>
+
+</body>
+</html>

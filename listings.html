@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Listings — RealtorAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/app-shell.css">
+<style>
+  .layout { display: grid; grid-template-columns: 420px 1fr; gap: 0; }
+  .panel-form { padding: 28px; border-right: 1px solid var(--line-faint); background: white; }
+  .panel-form h1 { font-family: 'Space Grotesk', sans-serif; font-size: 20px; margin-bottom: 6px; }
+  .panel-form .sub { font-size: 13px; color: #666; margin-bottom: 22px; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--blueprint); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; }
+  .field input, .field select, .field textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line-faint); font-family: 'Inter', sans-serif; font-size: 13.5px; outline: none; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  textarea { resize: vertical; min-height: 90px; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; }
+
+  .btn-generate { width: 100%; background: var(--signal); color: white; border: none; padding: 13px; font-weight: 600; font-size: 14px; cursor: pointer; margin-top: 6px; }
+  .btn-generate:hover { background: #cf7415; }
+  .btn-generate:disabled { opacity: 0.5; cursor: default; }
+
+  .panel-output { padding: 28px; }
+  .output-placeholder { height: 100%; display: flex; align-items: center; justify-content: center; color: #999; font-family: 'IBM Plex Mono', monospace; font-size: 13px; text-align: center; padding: 60px 20px; border: 1px dashed var(--line-faint); }
+  .result { display: none; }
+  .result.visible { display: block; }
+  .status-tag { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; background: var(--blueprint); color: white; padding: 3px 8px; margin-bottom: 14px; }
+  .description-card { background: white; border: 1px solid var(--blueprint); padding: 20px; font-size: 14.5px; line-height: 1.65; white-space: pre-wrap; margin-bottom: 22px; }
+  .captions-head { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--blueprint); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 10px; }
+  .caption-card { background: var(--paper); border-left: 3px solid var(--signal); padding: 10px 12px; font-size: 13px; margin-bottom: 8px; }
+  .result-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .btn-secondary { background: none; border: 1px solid var(--blueprint); color: var(--blueprint); padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .loading { display: none; text-align: center; padding: 60px 20px; font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--blueprint); }
+  .loading.visible { display: block; }
+
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .panel-form { border-right: none; border-bottom: 1px solid var(--line-faint); } }
+</style>
+</head>
+<body>
+
+<div id="app-shell">
+  <nav id="app-nav"></nav>
+  <main id="app-main">
+    <div id="trial-banner"></div>
+    <div class="layout">
+      <div class="panel-form">
+        <h1>New listing draft</h1>
+        <p class="sub">Fill in what you know. Rough notes are fine — the AI fills the gaps in tone, not in facts.</p>
+
+        <div class="field"><label>Address</label><input id="f-address" type="text" placeholder="42 Maple Street" /></div>
+        <div class="row-2">
+          <div class="field"><label>City</label><input id="f-city" type="text" placeholder="Halifax" /></div>
+          <div class="field">
+            <label>Province</label>
+            <select id="f-province"><option>NS</option><option>NB</option><option>NL</option><option>PE</option><option>ON</option><option>QC</option><option>BC</option><option>AB</option><option>MB</option><option>SK</option></select>
+          </div>
+        </div>
+        <div class="row-3">
+          <div class="field"><label>Price ($)</label><input id="f-price" type="number" placeholder="449000" /></div>
+          <div class="field"><label>Beds</label><input id="f-beds" type="number" placeholder="3" /></div>
+          <div class="field"><label>Baths</label><input id="f-baths" type="number" step="0.5" placeholder="2" /></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Sq. ft</label><input id="f-sqft" type="number" placeholder="1450" /></div>
+          <div class="field">
+            <label>Type</label>
+            <select id="f-type"><option value="detached">Detached</option><option value="condo">Condo</option><option value="townhouse">Townhouse</option><option value="duplex">Duplex</option><option value="land">Land</option></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Tone</label>
+          <select id="f-tone"><option value="standard">Standard</option><option value="luxury">Luxury</option><option value="cozy">Cozy / family</option><option value="investor">Investor-focused</option></select>
+        </div>
+        <div class="field">
+          <label>Your rough notes</label>
+          <textarea id="f-notes" placeholder="3bed 2bath near park, needs new deck, asking 449k, close friday possible, new roof 2023"></textarea>
+        </div>
+
+        <button class="btn-generate" id="generate-btn">Generate listing</button>
+      </div>
+
+      <div class="panel-output">
+        <div class="output-placeholder" id="placeholder">
+          Fill in the form and generate a draft.<br>Every draft is clearly labeled — nothing here is ever auto-published.
+        </div>
+        <div class="loading" id="loading">Drafting your listing…</div>
+        <div class="result" id="result">
+          <span class="status-tag">Draft — for your review</span>
+          <div class="description-card" id="description-output"></div>
+          <div class="captions-head">Social captions</div>
+          <div id="captions-output"></div>
+          <div class="result-actions">
+            <button class="btn-secondary" id="copy-btn">Copy description</button>
+            <button class="btn-secondary" id="regenerate-btn">Regenerate</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { requireAuth, renderNav, showTrialBanner, SUPABASE_FUNCTIONS_URL } from './shared/auth.js';
+
+  const ctx = await requireAuth();
+  if (!ctx) throw new Error('redirecting to login');
+  const { agent, agency } = ctx;
+  renderNav('listings', agent, agency);
+  showTrialBanner(agency);
+
+  const generateBtn = document.getElementById('generate-btn');
+  const placeholder = document.getElementById('placeholder');
+  const loading = document.getElementById('loading');
+  const result = document.getElementById('result');
+  const descOut = document.getElementById('description-output');
+  const capOut = document.getElementById('captions-output');
+
+  async function generate() {
+    const payload = {
+      agencyId: agency.id,
+      agentId: agent.id,
+      address: document.getElementById('f-address').value,
+      city: document.getElementById('f-city').value,
+      province: document.getElementById('f-province').value,
+      price: Number(document.getElementById('f-price').value) || undefined,
+      bedrooms: Number(document.getElementById('f-beds').value) || undefined,
+      bathrooms: Number(document.getElementById('f-baths').value) || undefined,
+      sqft: Number(document.getElementById('f-sqft').value) || undefined,
+      propertyType: document.getElementById('f-type').value,
+      tone: document.getElementById('f-tone').value,
+      rawNotes: document.getElementById('f-notes').value,
+      brokerageName: agency.name,
+      brokerageRegNumber: agency.reco_registration_number,
+    };
+
+    if (!payload.address || !payload.rawNotes) {
+      alert('Please fill in at least the address and your notes.');
+      return;
+    }
+
+    generateBtn.disabled = true;
+    placeholder.style.display = 'none';
+    result.classList.remove('visible');
+    loading.classList.add('visible');
+
+    try {
+      const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/generate-listing`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(`Edge Function returned ${res.status}`);
+      const data = await res.json();
+      descOut.textContent = data.description;
+      capOut.innerHTML = data.captions.map(c => `<div class="caption-card">${c}</div>`).join('');
+      result.classList.add('visible');
+    } catch (err) {
+      placeholder.style.display = 'flex';
+      placeholder.textContent = 'Could not reach the listing generator — check that generate-listing is deployed.';
+      console.error(err);
+    } finally {
+      loading.classList.remove('visible');
+      generateBtn.disabled = false;
+    }
+  }
+
+  generateBtn.addEventListener('click', generate);
+  document.getElementById('regenerate-btn').addEventListener('click', generate);
+  document.getElementById('copy-btn').addEventListener('click', () => {
+    navigator.clipboard.writeText(descOut.textContent);
+    const btn = document.getElementById('copy-btn');
+    const original = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => (btn.textContent = original), 1500);
+  });
+</script>
+
+</body>
+</html>

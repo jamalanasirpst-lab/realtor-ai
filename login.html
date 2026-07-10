@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sign in — RealtorAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0D1B2A; --blueprint: #1B4965; --line: #5FA8D3;
+    --paper: #F7F5F0; --signal: #E8871E; --graphite: #1C1C1C;
+    --line-faint: rgba(27,73,101,0.14);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--paper);
+    color: var(--graphite);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-image:
+      linear-gradient(rgba(27,73,101,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(27,73,101,0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  .card {
+    background: white;
+    border: 1px solid var(--blueprint);
+    width: 380px;
+    max-width: calc(100vw - 32px);
+    padding: 32px 28px;
+  }
+  .logo { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 19px; margin-bottom: 4px; }
+  .logo span { color: var(--signal); }
+  .sub { font-size: 13px; color: #666; margin-bottom: 24px; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--blueprint); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; }
+  .field input {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--line-faint);
+    font-family: 'Inter', sans-serif; font-size: 14px; outline: none;
+  }
+  .field input:focus { border-color: var(--blueprint); }
+
+  button.primary {
+    width: 100%; background: var(--signal); color: white; border: none;
+    padding: 12px; font-weight: 600; font-size: 14px; cursor: pointer; margin-top: 4px;
+  }
+  button.primary:hover { background: #cf7415; }
+  button.primary:disabled { opacity: 0.5; cursor: default; }
+
+  .status { font-size: 13px; margin-top: 14px; text-align: center; display: none; }
+  .status.success { color: var(--blueprint); display: block; }
+  .status.error { color: #B3441E; display: block; }
+
+  .footnote { font-size: 12px; color: #888; text-align: center; margin-top: 20px; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo">Realtor<span>AI</span></div>
+  <div class="sub">Sign in to your dashboard</div>
+
+  <div class="field">
+    <label>Work email</label>
+    <input id="email-input" type="email" placeholder="you@brokerage.ca" />
+  </div>
+  <button class="primary" id="magic-link-btn">Send magic link</button>
+  <div class="status" id="status-msg"></div>
+
+  <p class="footnote">We'll email you a one-time sign-in link — no password needed.</p>
+</div>
+
+<script type="module">
+  import { supabase } from './shared/auth.js';
+
+  // If already signed in, skip straight to the dashboard.
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session) window.location.href = 'dashboard.html';
+
+  const btn = document.getElementById('magic-link-btn');
+  const status = document.getElementById('status-msg');
+
+  btn.addEventListener('click', async () => {
+    const email = document.getElementById('email-input').value.trim();
+    if (!email) return;
+
+    btn.disabled = true;
+    status.className = 'status';
+
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin + '/dashboard.html' },
+    });
+
+    if (error) {
+      status.textContent = error.message;
+      status.className = 'status error';
+    } else {
+      status.textContent = `Check ${email} for your sign-in link.`;
+      status.className = 'status success';
+    }
+    btn.disabled = false;
+  });
+</script>
+
+</body>
+</html>

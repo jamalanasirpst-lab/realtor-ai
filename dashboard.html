@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pipeline — RealtorAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/app-shell.css">
+<style>
+  .toolbar { display: flex; justify-content: space-between; align-items: center; padding: 20px 28px 8px; flex-wrap: wrap; gap: 12px; }
+  .toolbar h1 { font-family: 'Space Grotesk', sans-serif; font-size: 22px; letter-spacing: -0.01em; }
+  .toolbar .stats { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #666; margin-top: 4px; }
+  .btn-add { background: var(--signal); color: white; border: none; padding: 10px 16px; font-weight: 600; font-size: 13px; cursor: pointer; }
+  .btn-add:hover { background: #cf7415; }
+
+  .board { display: flex; gap: 14px; padding: 16px 28px 40px; overflow-x: auto; align-items: flex-start; }
+  .column { background: white; border: 1px solid var(--line-faint); width: 260px; min-width: 260px; flex-shrink: 0; min-height: 200px; display: flex; flex-direction: column; }
+  .column-head { padding: 12px 14px; border-bottom: 2px solid var(--col-color, var(--blueprint)); display: flex; justify-content: space-between; align-items: center; }
+  .column-head .title { font-family: 'Space Grotesk', sans-serif; font-size: 13.5px; font-weight: 600; }
+  .column-head .count { font-family: 'IBM Plex Mono', monospace; font-size: 11px; background: var(--paper); padding: 2px 7px; color: var(--col-color, var(--blueprint)); border: 1px solid var(--line-faint); }
+  .column-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 80px; }
+  .column-body.drag-over { background: rgba(27,73,101,0.05); }
+
+  .card { background: var(--paper); border: 1px solid var(--line-faint); border-left: 3px solid var(--col-color, var(--blueprint)); padding: 12px; cursor: grab; font-size: 13px; }
+  .card:active { cursor: grabbing; }
+  .card.dragging { opacity: 0.4; }
+  .card .name { font-weight: 600; margin-bottom: 4px; font-size: 13.5px; }
+  .card .meta { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: #666; margin-bottom: 6px; }
+  .card .intent-tag { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 6px; background: var(--blueprint); color: white; margin-bottom: 6px; }
+  .card .intent-tag.seller { background: var(--signal); }
+  .card .intent-tag.renter { background: var(--success); }
+  .card .note { color: #4a4a4a; font-size: 12px; line-height: 1.4; }
+  .card .source { margin-top: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 9.5px; color: #999; }
+  .empty-hint { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #aaa; text-align: center; padding: 20px 8px; }
+
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(13,27,42,0.45); align-items: center; justify-content: center; z-index: 999; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: white; width: 380px; max-width: calc(100vw - 32px); padding: 22px; border: 1px solid var(--blueprint); }
+  .modal h2 { font-family: 'Space Grotesk', sans-serif; font-size: 17px; margin-bottom: 16px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 11.5px; font-family: 'IBM Plex Mono', monospace; color: var(--blueprint); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .field input, .field select, .field textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line-faint); font-family: 'Inter', sans-serif; font-size: 13.5px; outline: none; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  .btn-secondary { background: none; border: 1px solid var(--line-faint); padding: 9px 14px; font-size: 13px; cursor: pointer; }
+  .btn-primary { background: var(--blueprint); color: white; border: none; padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<div id="app-shell">
+  <nav id="app-nav"></nav>
+  <main id="app-main">
+    <div id="trial-banner"></div>
+
+    <div class="toolbar">
+      <div>
+        <h1>Lead pipeline</h1>
+        <div class="stats" id="stats-line">Loading…</div>
+      </div>
+      <button class="btn-add" id="open-modal-btn">+ Add lead</button>
+    </div>
+
+    <div class="board" id="board"></div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <h2>Add a lead</h2>
+    <div class="field"><label>Name</label><input id="f-name" type="text" placeholder="Jane Smith" /></div>
+    <div class="field"><label>Email or phone</label><input id="f-contact" type="text" placeholder="jane@email.com" /></div>
+    <div class="field">
+      <label>Intent</label>
+      <select id="f-intent"><option value="buyer">Buyer</option><option value="seller">Seller</option><option value="renter">Renter</option></select>
+    </div>
+    <div class="field"><label>Note</label><textarea id="f-note" rows="2" placeholder="Looking in Dartmouth, budget ~$400k"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="cancel-modal-btn">Cancel</button>
+      <button class="btn-primary" id="save-lead-btn">Save lead</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { supabase, requireAuth, renderNav, showTrialBanner } from './shared/auth.js';
+
+  const ctx = await requireAuth();
+  if (!ctx) throw new Error('redirecting to login');
+  const { agent, agency } = ctx;
+  renderNav('dashboard', agent, agency);
+  showTrialBanner(agency);
+
+  const COLUMNS = [
+    { key: 'new',       label: 'New',       color: '#1B4965' },
+    { key: 'contacted', label: 'Contacted', color: '#5FA8D3' },
+    { key: 'showing',   label: 'Showing',   color: '#E8871E' },
+    { key: 'offer',     label: 'Offer',     color: '#B3441E' },
+    { key: 'closed',    label: 'Closed',    color: '#2E7D5B' },
+  ];
+
+  let leads = [];
+
+  async function fetchLeads() {
+    const { data, error } = await supabase
+      .from('leads')
+      .select('*')
+      .eq('agency_id', agency.id)
+      .order('created_at', { ascending: false });
+    if (error) { console.error(error); return; }
+    leads = data ?? [];
+    render();
+  }
+
+  async function updateLeadStatus(leadId, newStatus) {
+    const lead = leads.find((l) => l.id === leadId);
+    if (lead) lead.status = newStatus;
+    render();
+    await supabase.from('leads').update({ status: newStatus }).eq('id', leadId);
+  }
+
+  async function addLead({ full_name, contact, intent, notes }) {
+    const isEmail = contact.includes('@');
+    const { data, error } = await supabase
+      .from('leads')
+      .insert({
+        agency_id: agency.id,
+        assigned_agent_id: agent.id,
+        full_name,
+        email: isEmail ? contact : null,
+        phone: isEmail ? null : contact,
+        intent,
+        notes,
+        status: 'new',
+        source: 'manual',
+      })
+      .select()
+      .single();
+    if (error) { console.error(error); return; }
+    leads.unshift(data);
+    render();
+  }
+
+  function cardHTML(lead) {
+    const contact = lead.email || lead.phone || '—';
+    return `
+      <div class="card" draggable="true" data-id="${lead.id}">
+        <span class="intent-tag ${lead.intent ?? 'buyer'}">${lead.intent ?? 'unknown'}</span>
+        <div class="name">${lead.full_name ?? 'Unnamed lead'}</div>
+        <div class="meta">${contact}</div>
+        ${lead.notes ? `<div class="note">${lead.notes}</div>` : ''}
+        <div class="source">via ${(lead.source ?? 'manual').replace('_', ' ')}</div>
+      </div>
+    `;
+  }
+
+  function render() {
+    const board = document.getElementById('board');
+    board.innerHTML = COLUMNS.map((col) => {
+      const colLeads = leads.filter((l) => l.status === col.key);
+      return `
+        <div class="column" style="--col-color:${col.color}">
+          <div class="column-head"><span class="title">${col.label}</span><span class="count">${colLeads.length}</span></div>
+          <div class="column-body" data-status="${col.key}">
+            ${colLeads.length ? colLeads.map(cardHTML).join('') : '<div class="empty-hint">No leads here yet</div>'}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('stats-line').textContent =
+      `${leads.length} total leads · ${leads.filter(l => l.status === 'new').length} new`;
+
+    wireDragAndDrop();
+  }
+
+  function wireDragAndDrop() {
+    document.querySelectorAll('.card').forEach((card) => {
+      card.addEventListener('dragstart', () => card.classList.add('dragging'));
+      card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    });
+    document.querySelectorAll('.column-body').forEach((col) => {
+      col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('drag-over'); });
+      col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+      col.addEventListener('drop', (e) => {
+        e.preventDefault();
+        col.classList.remove('drag-over');
+        const dragging = document.querySelector('.dragging');
+        if (!dragging) return;
+        updateLeadStatus(dragging.dataset.id, col.dataset.status);
+      });
+    });
+  }
+
+  const backdrop = document.getElementById('modal-backdrop');
+  document.getElementById('open-modal-btn').addEventListener('click', () => backdrop.classList.add('open'));
+  document.getElementById('cancel-modal-btn').addEventListener('click', () => backdrop.classList.remove('open'));
+  document.getElementById('save-lead-btn').addEventListener('click', () => {
+    const full_name = document.getElementById('f-name').value.trim();
+    const contact = document.getElementById('f-contact').value.trim();
+    const intent = document.getElementById('f-intent').value;
+    const notes = document.getElementById('f-note').value.trim();
+    if (!full_name || !contact) return;
+    addLead({ full_name, contact, intent, notes });
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-contact').value = '';
+    document.getElementById('f-note').value = '';
+    backdrop.classList.remove('open');
+  });
+
+  fetchLeads();
+</script>
+
+</body>
+</html>

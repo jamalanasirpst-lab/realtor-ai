@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Billing — RealtorAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/app-shell.css">
+<style>
+  .wrap { max-width: 920px; margin: 0 auto; padding: 32px 28px 80px; }
+  .page-head h1 { font-family: 'Space Grotesk', sans-serif; font-size: 22px; }
+  .page-head p { font-size: 13px; color: #666; margin-top: 4px; margin-bottom: 8px; }
+
+  .current-plan {
+    background: white; border: 1px solid var(--line-faint); padding: 20px 22px;
+    display: flex; justify-content: space-between; align-items: center; margin: 22px 0 34px;
+    flex-wrap: wrap; gap: 14px;
+  }
+  .current-plan .label { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--blueprint); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .current-plan .plan { font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600; text-transform: capitalize; }
+  .status-pill { font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; padding: 3px 10px; }
+  .status-pill.trialing { background: rgba(27,73,101,0.1); color: var(--blueprint); }
+  .status-pill.active { background: rgba(46,125,91,0.12); color: var(--success); }
+  .status-pill.past_due { background: rgba(179,68,30,0.12); color: var(--danger); }
+  .btn-portal { background: none; border: 1px solid var(--blueprint); color: var(--blueprint); padding: 10px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn-portal:hover { background: rgba(27,73,101,0.06); }
+
+  .price-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .price-card { background: white; border: 1px solid var(--line-faint); padding: 24px 20px; display: flex; flex-direction: column; }
+  .price-card.current { border-color: var(--success); border-width: 2px; }
+  .plan-name { font-family: 'IBM Plex Mono', monospace; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--blueprint); margin-bottom: 12px; }
+  .amount { font-family: 'Space Grotesk', sans-serif; font-size: 30px; font-weight: 600; margin-bottom: 4px; }
+  .amount span { font-size: 13px; font-weight: 500; color: #6b6b6b; }
+  .price-card ul { list-style: none; margin: 16px 0 20px; font-size: 13px; color: #3d3d3d; flex: 1; }
+  .price-card li { padding: 5px 0; border-top: 1px solid var(--line-faint); }
+  .price-card li:first-child { border-top: none; }
+  .btn-select { background: var(--signal); color: white; border: none; padding: 11px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .btn-select:hover { background: #cf7415; }
+  .btn-select:disabled { background: var(--success); opacity: 0.9; cursor: default; }
+
+  @media (max-width: 800px) { .price-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div id="app-shell">
+  <nav id="app-nav"></nav>
+  <main id="app-main">
+    <div id="trial-banner"></div>
+    <div class="wrap">
+      <div class="page-head">
+        <h1>Billing</h1>
+        <p>Manage your subscription. Payments are handled securely by Stripe.</p>
+      </div>
+
+      <div class="current-plan">
+        <div>
+          <div class="label">Current plan</div>
+          <div class="plan" id="current-plan-name">—</div>
+        </div>
+        <span class="status-pill" id="status-pill">—</span>
+        <button class="btn-portal" id="portal-btn" style="display:none;">Manage billing</button>
+      </div>
+
+      <div class="price-grid">
+        <div class="price-card" data-plan="solo">
+          <div class="plan-name">Solo agent</div>
+          <div class="amount">$49<span>/mo CAD</span></div>
+          <ul><li>Chat widget</li><li>Simple CRM</li><li>Listing generator</li><li>1 user</li></ul>
+          <button class="btn-select" data-price-id="price_solo_placeholder">Choose Solo</button>
+        </div>
+        <div class="price-card" data-plan="team">
+          <div class="plan-name">Team</div>
+          <div class="amount">$149<span>/mo CAD</span></div>
+          <ul><li>Everything in Solo</li><li>Follow-up automation</li><li>Up to 5 users</li><li>Shared lead pool</li></ul>
+          <button class="btn-select" data-price-id="price_team_placeholder">Choose Team</button>
+        </div>
+        <div class="price-card" data-plan="brokerage">
+          <div class="plan-name">Brokerage</div>
+          <div class="amount">$399<span>+/mo CAD</span></div>
+          <ul><li>Everything in Team</li><li>CMA drafts</li><li>Admin roles</li><li>Priority support</li></ul>
+          <button class="btn-select" data-price-id="price_brokerage_placeholder">Choose Brokerage</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { requireAuth, renderNav, showTrialBanner, SUPABASE_FUNCTIONS_URL } from './shared/auth.js';
+
+  const ctx = await requireAuth();
+  if (!ctx) throw new Error('redirecting to login');
+  const { agent, agency } = ctx;
+  renderNav('billing', agent, agency);
+  showTrialBanner(agency);
+
+  document.getElementById('current-plan-name').textContent = agency.plan ?? 'Solo';
+  const statusPill = document.getElementById('status-pill');
+  statusPill.textContent = (agency.subscription_status ?? 'trialing').replace('_', ' ');
+  statusPill.classList.add(agency.subscription_status ?? 'trialing');
+
+  // Mark the current plan's card, and show "Manage billing" once they have
+  // an active Stripe subscription (not just trialing with no customer yet).
+  document.querySelectorAll('.price-card').forEach((card) => {
+    if (card.dataset.plan === agency.plan) {
+      card.classList.add('current');
+      const btn = card.querySelector('.btn-select');
+      btn.textContent = 'Current plan';
+      btn.disabled = true;
+    }
+  });
+
+  if (agency.stripe_customer_id) {
+    document.getElementById('portal-btn').style.display = 'inline-block';
+  }
+
+  document.querySelectorAll('.btn-select:not(:disabled)').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = 'Redirecting…';
+      try {
+        const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/create-checkout-session`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            agencyId: agency.id,
+            priceId: btn.dataset.priceId,
+            successUrl: window.location.origin + '/billing.html?checkout=success',
+            cancelUrl: window.location.origin + '/billing.html?checkout=cancelled',
+          }),
+        });
+        if (!res.ok) throw new Error(`Edge Function returned ${res.status}`);
+        const { url } = await res.json();
+        window.location.href = url;
+      } catch (err) {
+        console.error(err);
+        alert('Could not start checkout — check that create-checkout-session is deployed.');
+        btn.disabled = false;
+        btn.textContent = 'Try again';
+      }
+    });
+  });
+
+  document.getElementById('portal-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('portal-btn');
+    btn.disabled = true;
+    btn.textContent = 'Opening…';
+    try {
+      const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/customer-portal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agencyId: agency.id,
+          returnUrl: window.location.origin + '/billing.html',
+        }),
+      });
+      if (!res.ok) throw new Error(`Edge Function returned ${res.status}`);
+      const { url } = await res.json();
+      window.location.href = url;
+    } catch (err) {
+      console.error(err);
+      alert('Could not open the billing portal — check that customer-portal is deployed.');
+      btn.disabled = false;
+      btn.textContent = 'Manage billing';
+    }
+  });
+</script>
+
+</body>
+</html>

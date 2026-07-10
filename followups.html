@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Follow-ups — RealtorAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/app-shell.css">
+<style>
+  .wrap { max-width: 920px; margin: 0 auto; padding: 32px 28px 80px; }
+  .page-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .page-head h1 { font-family: 'Space Grotesk', sans-serif; font-size: 22px; }
+  .page-head p { font-size: 13px; color: #666; margin-top: 4px; }
+  .btn-new { background: var(--signal); color: white; border: none; padding: 10px 16px; font-weight: 600; font-size: 13px; cursor: pointer; }
+
+  .sequence-card { background: white; border: 1px solid var(--line-faint); margin-bottom: 14px; }
+  .sequence-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; cursor: pointer; }
+  .sequence-head .name { font-family: 'Space Grotesk', sans-serif; font-size: 15.5px; font-weight: 600; }
+  .sequence-head .trigger { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: var(--blueprint); border: 1px solid var(--line-faint); padding: 2px 8px; margin-left: 10px; text-transform: uppercase; }
+  .sequence-head .meta { font-size: 12px; color: #888; }
+  .sequence-body { border-top: 1px solid var(--line-faint); padding: 16px 18px; display: none; }
+  .sequence-body.open { display: block; }
+
+  .step-row { display: grid; grid-template-columns: 90px 90px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-faint); align-items: start; }
+  .step-row:last-child { border-bottom: none; }
+  .step-day { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--blueprint); }
+  .step-channel { font-family: 'IBM Plex Mono', monospace; font-size: 10px; text-transform: uppercase; background: var(--paper); border: 1px solid var(--line-faint); padding: 2px 8px; height: fit-content; }
+  .step-channel.email { color: var(--blueprint); }
+  .step-channel.sms { color: var(--signal); }
+  .step-template { font-size: 13px; color: #333; line-height: 1.5; }
+
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(13,27,42,0.45); align-items: flex-start; justify-content: center; z-index: 999; overflow-y: auto; padding: 40px 16px; }
+  .modal-backdrop.open { display: flex; }
+  .modal { background: white; width: 560px; max-width: 100%; padding: 24px; border: 1px solid var(--blueprint); }
+  .modal h2 { font-family: 'Space Grotesk', sans-serif; font-size: 18px; margin-bottom: 16px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; font-family: 'IBM Plex Mono', monospace; color: var(--blueprint); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 5px; }
+  .field input, .field select, .field textarea { width: 100%; padding: 9px 10px; border: 1px solid var(--line-faint); font-family: 'Inter', sans-serif; font-size: 13.5px; outline: none; }
+  .field textarea { resize: vertical; min-height: 60px; font-size: 13px; }
+
+  .builder-step { border: 1px dashed var(--line-faint); padding: 12px; margin-bottom: 10px; position: relative; }
+  .builder-step .row { display: grid; grid-template-columns: 100px 120px 1fr auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+  .builder-step input[type="number"], .builder-step select { padding: 7px 8px; font-size: 12.5px; }
+  .remove-step { background: none; border: none; color: var(--signal); cursor: pointer; font-size: 16px; }
+  .add-step-btn { width: 100%; background: none; border: 1px dashed var(--blueprint); color: var(--blueprint); padding: 10px; font-size: 13px; cursor: pointer; margin-bottom: 16px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .btn-secondary { background: none; border: 1px solid var(--line-faint); padding: 9px 14px; font-size: 13px; cursor: pointer; }
+  .btn-primary { background: var(--blueprint); color: white; border: none; padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .hint { font-size: 11.5px; color: #888; margin-top: -6px; margin-bottom: 14px; }
+  .hint code { background: rgba(27,73,101,0.08); padding: 1px 5px; font-family: 'IBM Plex Mono', monospace; }
+</style>
+</head>
+<body>
+
+<div id="app-shell">
+  <nav id="app-nav"></nav>
+  <main id="app-main">
+    <div id="trial-banner"></div>
+    <div class="wrap">
+      <div class="page-head">
+        <div>
+          <h1>Automated follow-ups</h1>
+          <p>A lead is auto-enrolled the moment their status matches a sequence's trigger. Steps fire on schedule — no manual sending.</p>
+        </div>
+        <button class="btn-new" id="new-sequence-btn">+ New sequence</button>
+      </div>
+      <div id="sequence-list"></div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <h2>Build a sequence</h2>
+    <div class="field"><label>Sequence name</label><input id="seq-name" type="text" placeholder="New buyer lead - 5 touch" /></div>
+    <div class="field">
+      <label>Trigger — enroll when a lead enters this status</label>
+      <select id="seq-trigger"><option value="new">New</option><option value="contacted">Contacted</option><option value="showing">Showing</option><option value="offer">Offer</option></select>
+    </div>
+    <div id="steps-container"></div>
+    <button class="add-step-btn" id="add-step-btn">+ Add step</button>
+    <p class="hint">Use <code>{{first_name}}</code> in your template — it's filled in per lead when the message sends.</p>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="cancel-modal-btn">Cancel</button>
+      <button class="btn-primary" id="save-sequence-btn">Save sequence</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { supabase, requireAuth, renderNav, showTrialBanner } from './shared/auth.js';
+
+  const ctx = await requireAuth();
+  if (!ctx) throw new Error('redirecting to login');
+  const { agent, agency } = ctx;
+  renderNav('followups', agent, agency);
+  showTrialBanner(agency);
+
+  let sequences = [];
+
+  async function fetchSequences() {
+    const { data, error } = await supabase
+      .from('followup_sequences')
+      .select('*')
+      .eq('agency_id', agency.id);
+    if (error) { console.error(error); return; }
+    sequences = data ?? [];
+    render();
+  }
+
+  function render() {
+    const list = document.getElementById('sequence-list');
+    if (sequences.length === 0) {
+      list.innerHTML = `<div class="hint" style="text-align:center;padding:40px;">No sequences yet. Create one to start automating follow-ups.</div>`;
+      return;
+    }
+    list.innerHTML = sequences.map((seq, i) => `
+      <div class="sequence-card">
+        <div class="sequence-head" data-idx="${i}">
+          <div><span class="name">${seq.name}</span><span class="trigger">on: ${seq.trigger_status}</span></div>
+          <span class="meta">${seq.steps.length} steps</span>
+        </div>
+        <div class="sequence-body" id="body-${i}">
+          ${seq.steps.map(s => `
+            <div class="step-row">
+              <div class="step-day">Day ${s.delay_days}</div>
+              <div class="step-channel ${s.channel}">${s.channel}</div>
+              <div class="step-template">${s.template}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    list.querySelectorAll('.sequence-head').forEach(head => {
+      head.addEventListener('click', () => {
+        document.getElementById(`body-${head.dataset.idx}`).classList.toggle('open');
+      });
+    });
+  }
+
+  const backdrop = document.getElementById('modal-backdrop');
+  const stepsContainer = document.getElementById('steps-container');
+  let builderSteps = [];
+
+  function renderBuilderSteps() {
+    stepsContainer.innerHTML = builderSteps.map((s, i) => `
+      <div class="builder-step">
+        <div class="row">
+          <input type="number" min="0" value="${s.delay_days}" data-field="delay_days" data-idx="${i}" placeholder="Day" />
+          <select data-field="channel" data-idx="${i}">
+            <option value="email" ${s.channel === 'email' ? 'selected' : ''}>Email</option>
+            <option value="sms" ${s.channel === 'sms' ? 'selected' : ''}>SMS</option>
+          </select>
+          <span class="mono" style="font-size:11px;color:#888;">step ${i + 1}</span>
+          <button class="remove-step" data-idx="${i}">✕</button>
+        </div>
+        <textarea data-field="template" data-idx="${i}" placeholder="Hi {{first_name}}, ...">${s.template}</textarea>
+      </div>
+    `).join('');
+
+    stepsContainer.querySelectorAll('[data-field]').forEach(el => {
+      el.addEventListener('input', (e) => {
+        const idx = Number(e.target.dataset.idx);
+        const field = e.target.dataset.field;
+        builderSteps[idx][field] = field === 'delay_days' ? Number(e.target.value) : e.target.value;
+      });
+    });
+    stepsContainer.querySelectorAll('.remove-step').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        builderSteps.splice(Number(e.target.dataset.idx), 1);
+        renderBuilderSteps();
+      });
+    });
+  }
+
+  document.getElementById('new-sequence-btn').addEventListener('click', () => {
+    document.getElementById('seq-name').value = '';
+    document.getElementById('seq-trigger').value = 'new';
+    builderSteps = [{ delay_days: 0, channel: 'email', template: '' }];
+    renderBuilderSteps();
+    backdrop.classList.add('open');
+  });
+
+  document.getElementById('add-step-btn').addEventListener('click', () => {
+    builderSteps.push({ delay_days: (builderSteps.at(-1)?.delay_days ?? 0) + 2, channel: 'email', template: '' });
+    renderBuilderSteps();
+  });
+
+  document.getElementById('cancel-modal-btn').addEventListener('click', () => backdrop.classList.remove('open'));
+
+  document.getElementById('save-sequence-btn').addEventListener('click', async () => {
+    const name = document.getElementById('seq-name').value.trim();
+    const trigger_status = document.getElementById('seq-trigger').value;
+    if (!name || builderSteps.length === 0) return;
+
+    const { data, error } = await supabase
+      .from('followup_sequences')
+      .insert({ agency_id: agency.id, name, trigger_status, steps: builderSteps })
+      .select()
+      .single();
+    if (error) { console.error(error); return; }
+
+    sequences.unshift(data);
+    render();
+    backdrop.classList.remove('open');
+  });
+
+  fetchSequences();
+</script>
+
+</body>
+</html>
