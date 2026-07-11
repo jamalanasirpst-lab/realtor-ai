@@ -78,7 +78,6 @@
 <script type="module">
   import { supabase } from './shared/auth.js';
 
-  // If already signed in, skip straight to the dashboard.
   const { data: { session } } = await supabase.auth.getSession();
   if (session) window.location.href = 'dashboard.html';
 
@@ -87,10 +86,17 @@
 
   btn.addEventListener('click', async () => {
     const email = document.getElementById('email-input').value.trim();
-    if (!email) return;
+    if (!email) {
+      status.textContent = 'Please enter your email first.';
+      status.className = 'status error';
+      return;
+    }
 
     btn.disabled = true;
+    const originalLabel = btn.textContent;
+    btn.textContent = 'Sending…';
     status.className = 'status';
+    status.textContent = '';
 
     const { error } = await supabase.auth.signInWithOtp({
       email,
@@ -98,11 +104,14 @@
     });
 
     if (error) {
+      console.error('Magic link error:', error);
       status.textContent = error.message;
       status.className = 'status error';
+      btn.textContent = originalLabel;
     } else {
       status.textContent = `Check ${email} for your sign-in link.`;
       status.className = 'status success';
+      btn.textContent = 'Link sent ✓';
     }
     btn.disabled = false;
   });
