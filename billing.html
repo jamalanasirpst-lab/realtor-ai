@@ -68,19 +68,19 @@
           <div class="plan-name">Solo agent</div>
           <div class="amount">$49<span>/mo CAD</span></div>
           <ul><li>Chat widget</li><li>Simple CRM</li><li>Listing generator</li><li>1 user</li></ul>
-          <button class="btn-select" data-price-id="price_solo_placeholder">Choose Solo</button>
+          <button class="btn-select" data-variant-id="1894321">Choose Solo</button>
         </div>
         <div class="price-card" data-plan="team">
           <div class="plan-name">Team</div>
           <div class="amount">$149<span>/mo CAD</span></div>
           <ul><li>Everything in Solo</li><li>Follow-up automation</li><li>Up to 5 users</li><li>Shared lead pool</li></ul>
-          <button class="btn-select" data-price-id="price_team_placeholder">Choose Team</button>
+          <button class="btn-select" data-variant-id="1894345">Choose Team</button>
         </div>
         <div class="price-card" data-plan="brokerage">
           <div class="plan-name">Brokerage</div>
           <div class="amount">$399<span>+/mo CAD</span></div>
           <ul><li>Everything in Team</li><li>CMA drafts</li><li>Admin roles</li><li>Priority support</li></ul>
-          <button class="btn-select" data-price-id="price_brokerage_placeholder">Choose Brokerage</button>
+          <button class="btn-select" data-variant-id="1894350">Choose Brokerage</button>
         </div>
       </div>
     </div>
@@ -112,7 +112,7 @@
     }
   });
 
-  if (agency.stripe_customer_id) {
+  if (agency.stripe_subscription_id) {
     document.getElementById('portal-btn').style.display = 'inline-block';
   }
 
@@ -126,9 +126,8 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             agencyId: agency.id,
-            priceId: btn.dataset.priceId,
+            variantId: btn.dataset.variantId,
             successUrl: window.location.origin + '/billing.html?checkout=success',
-            cancelUrl: window.location.origin + '/billing.html?checkout=cancelled',
           }),
         });
         if (!res.ok) throw new Error(`Edge Function returned ${res.status}`);
@@ -151,10 +150,7 @@
       const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/customer-portal`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          agencyId: agency.id,
-          returnUrl: window.location.origin + '/billing.html',
-        }),
+        body: JSON.stringify({ agencyId: agency.id }),
       });
       if (!res.ok) throw new Error(`Edge Function returned ${res.status}`);
       const { url } = await res.json();
