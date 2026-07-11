@@ -1,19 +1,5 @@
-// ============================================================
-// RealtorAI — shared/auth.js
-// ------------------------------------------------------------
-// Imported as an ES module by every internal page:
-//   <script type="module">
-//     import { requireAuth, renderNav, loadAgency, showTrialBanner, signOut }
-//       from './shared/auth.js';
-//   </script>
-//
-// Centralizes: Supabase client creation, session guarding,
-// sidebar rendering, trial-status banner, and sign-out.
-// ============================================================
-
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-// ---- Your live Supabase project ----
 export const SUPABASE_URL = 'https://ieotxbfhxtgqezxstnkc.supabase.co';
 export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imllb3R4YmZoeHRncWV6eHN0bmtjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM3MDM5ODUsImV4cCI6MjA5OTI3OTk4NX0.1gXysAZKERWTqNP2PYAnynBMOo2iIafHip2VEQKK8dA';
 export const SUPABASE_FUNCTIONS_URL = 'https://ieotxbfhxtgqezxstnkc.functions.supabase.co';
@@ -28,11 +14,6 @@ const NAV_ITEMS = [
   { key: 'billing', href: 'billing.html', label: 'Billing' },
 ];
 
-/**
- * Redirects to login.html if there's no active session.
- * Call this at the top of every protected page.
- * Returns the session + agent row (joined) on success.
- */
 export async function requireAuth() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) {
@@ -47,7 +28,6 @@ export async function requireAuth() {
     .single();
 
   if (error || !agent) {
-    // Signed in, but hasn't finished setting up their agency/profile yet.
     window.location.href = 'onboarding.html';
     return null;
   }
@@ -55,10 +35,6 @@ export async function requireAuth() {
   return { session, agent, agency: agent.agencies };
 }
 
-/**
- * Lighter check for onboarding.html: just needs a session, not a full
- * agent/agency profile (since that's what onboarding creates).
- */
 export async function requireSession() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) {
@@ -73,9 +49,6 @@ export async function signOut() {
   window.location.href = 'login.html';
 }
 
-/**
- * Renders the sidebar into #app-nav and highlights the active page.
- */
 export function renderNav(activeKey, agent, agency) {
   const nav = document.getElementById('app-nav');
   if (!nav) return;
@@ -101,10 +74,6 @@ export function renderNav(activeKey, agent, agency) {
   document.getElementById('nav-signout-btn')?.addEventListener('click', signOut);
 }
 
-/**
- * Shows a top banner with days left in trial, or a past-due warning,
- * linking to billing.html.
- */
 export function showTrialBanner(agency) {
   const banner = document.getElementById('trial-banner');
   if (!banner || !agency) return;
