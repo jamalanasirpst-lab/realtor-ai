@@ -23,12 +23,14 @@ body {
 }
 .mono { font-family: 'IBM Plex Mono', monospace; }
 
+/* ---------- Shell layout ---------- */
 #app-shell {
   display: grid;
   grid-template-columns: 220px 1fr;
   min-height: 100vh;
 }
 
+/* ---------- Sidebar ---------- */
 #app-nav {
   background: var(--ink);
   color: var(--paper);
@@ -90,10 +92,12 @@ body {
 }
 .nav-signout:hover { color: white; }
 
+/* ---------- Main content area ---------- */
 #app-main {
   min-width: 0;
 }
 
+/* ---------- Trial / billing banner ---------- */
 #trial-banner {
   display: none;
   background: var(--signal);
