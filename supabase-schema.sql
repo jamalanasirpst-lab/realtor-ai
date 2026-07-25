@@ -412,3 +412,35 @@ create policy "Owner can read all agents" on agents
 -- row -> copy the UID shown there).
 -- ------------------------------------------------------------
 -- update agents set is_platform_owner = true where id = 'YOUR-USER-ID';
+-- followup_events had RLS enabled but no policy was ever created,
+-- silently blocking all frontend access (reads AND deletes) for
+-- anyone using the regular authenticated key. Edge Functions using
+-- the service role key were unaffected, which is why sending still
+-- worked, but the UI could never actually manage these rows directly.
+
+drop policy if exists "Agents manage own agency followup events" on public.followup_events;
+create policy "Agents manage own agency followup events" on public.followup_events
+  for all
+  to authenticated
+  using (
+    sequence_id in (
+      select id from public.followup_sequences where agency_id = get_my_agency_id()
+    )
+  );
+-- Public contact form submissions from the landing page.
+-- No auth required to submit (like waitlist), but only readable
+-- via the service role key (Edge Function or Supabase dashboard).
+
+create table if not exists contact_messages (
+  id uuid primary key default uuid_generate_v4(),
+  name text not null,
+  email text not null,
+  message text not null,
+  created_at timestamptz default now(),
+  read boolean not null default false
+);
+
+alter table contact_messages enable row level security;
+-- No public select/insert policies — all access goes through the
+-- contact-message Edge Function using the service role key, same
+-- pattern as waitlist-signup.
