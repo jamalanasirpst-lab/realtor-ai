@@ -1,12 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#1B4965">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RealtorAI">
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Billing — RealtorAI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shared/app-shell.css">
+<!-- Paddle.js -->
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 <style>
   .wrap { max-width: 920px; margin: 0 auto; padding: 32px 28px 80px; }
   .page-head h1 { font-family: 'Space Grotesk', sans-serif; font-size: 22px; }
@@ -40,9 +47,25 @@
   .btn-select:disabled { background: var(--success); opacity: 0.9; cursor: default; }
 
   @media (max-width: 800px) { .price-grid { grid-template-columns: 1fr; } }
+
+  .legal-consent { font-size: 12px; color: #888; text-align: center; margin-top: 18px; }
+  .legal-consent a { color: var(--blueprint); text-decoration: underline; }
+
+  #app-footer { text-align: center; font-size: 12px; color: #999; padding: 24px 0 40px; border-top: 1px solid var(--line-faint); margin-top: 20px; }
+  #app-footer a { color: #777; text-decoration: none; }
+  #app-footer a:hover { text-decoration: underline; }
+  #app-footer .sep { margin: 0 8px; color: #ccc; }
 </style>
 </head>
-<body>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch((err) => {
+        console.warn('Service worker registration failed:', err);
+      });
+    });
+  }
+</script><body>
 
 <div id="app-shell">
   <nav id="app-nav"></nav>
@@ -51,7 +74,7 @@
     <div class="wrap">
       <div class="page-head">
         <h1>Billing</h1>
-        <p>Manage your subscription. Payments are handled securely by Stripe.</p>
+        <p>Manage your subscription. Payments are handled securely by Paddle.</p>
       </div>
 
       <div class="current-plan">
@@ -68,27 +91,42 @@
           <div class="plan-name">Solo agent</div>
           <div class="amount">$49<span>/mo CAD</span></div>
           <ul><li>Chat widget</li><li>Simple CRM</li><li>Listing generator</li><li>1 user</li></ul>
-          <button class="btn-select" data-variant-id="1894321">Choose Solo</button>
+          <button class="btn-select" data-plan="solo">Choose Solo</button>
         </div>
         <div class="price-card" data-plan="team">
           <div class="plan-name">Team</div>
           <div class="amount">$149<span>/mo CAD</span></div>
           <ul><li>Everything in Solo</li><li>Follow-up automation</li><li>Up to 5 users</li><li>Shared lead pool</li></ul>
-          <button class="btn-select" data-variant-id="1894345">Choose Team</button>
+          <button class="btn-select" data-plan="team">Choose Team</button>
         </div>
         <div class="price-card" data-plan="brokerage">
           <div class="plan-name">Brokerage</div>
           <div class="amount">$399<span>+/mo CAD</span></div>
           <ul><li>Everything in Team</li><li>CMA drafts</li><li>Admin roles</li><li>Priority support</li></ul>
-          <button class="btn-select" data-variant-id="1894350">Choose Brokerage</button>
+          <button class="btn-select" data-plan="brokerage">Choose Brokerage</button>
         </div>
       </div>
+
+      <p class="legal-consent">
+        By subscribing you agree to our
+        <a href="terms-of-service.html">Terms of Service</a>,
+        <a href="privacy-policy.html">Privacy Policy</a>, and
+        <a href="refund-policy.html">Refund Policy</a>.
+      </p>
     </div>
   </main>
+
+  <footer id="app-footer">
+    <a href="terms-of-service.html">Terms of Service</a>
+    <span class="sep">·</span>
+    <a href="privacy-policy.html">Privacy Policy</a>
+    <span class="sep">·</span>
+    <a href="refund-policy.html">Refund Policy</a>
+  </footer>
 </div>
 
 <script type="module">
-  import { requireAuth, renderNav, showTrialBanner, SUPABASE_FUNCTIONS_URL } from './shared/auth.js';
+  import { requireAuth, renderNav, showTrialBanner, SUPABASE_FUNCTIONS_URL, SUPABASE_ANON_KEY } from './shared/auth.js';
 
   const ctx = await requireAuth();
   if (!ctx) throw new Error('redirecting to login');
@@ -96,13 +134,26 @@
   renderNav('billing', agent, agency);
   showTrialBanner(agency);
 
+  // ---- Paddle init ----
+  // TODO: remove Environment.set('sandbox') and swap the token when going live
+  Paddle.Environment.set('sandbox');
+  Paddle.Initialize({
+    token: 'test_5fcbd8a1b6ffa001d61ce3d4892',
+    eventCallback: function (event) {
+      if (event.name === 'checkout.completed') {
+        // Give the webhook a moment to land, then refresh to show new status
+        setTimeout(() => window.location.reload(), 1500);
+      }
+    },
+  });
+
   document.getElementById('current-plan-name').textContent = agency.plan ?? 'Solo';
   const statusPill = document.getElementById('status-pill');
   statusPill.textContent = (agency.subscription_status ?? 'trialing').replace('_', ' ');
   statusPill.classList.add(agency.subscription_status ?? 'trialing');
 
   // Mark the current plan's card, and show "Manage billing" once they have
-  // an active Stripe subscription (not just trialing with no customer yet).
+  // an active Paddle subscription (not just trialing with no customer yet).
   document.querySelectorAll('.price-card').forEach((card) => {
     if (card.dataset.plan === agency.plan) {
       card.classList.add('current');
@@ -112,32 +163,42 @@
     }
   });
 
-  if (agency.stripe_subscription_id) {
+  if (agency.paddle_customer_id) {
     document.getElementById('portal-btn').style.display = 'inline-block';
   }
 
   document.querySelectorAll('.btn-select:not(:disabled)').forEach((btn) => {
     btn.addEventListener('click', async () => {
       btn.disabled = true;
-      btn.textContent = 'Redirecting…';
+      const originalText = btn.textContent;
+      btn.textContent = 'Loading…';
       try {
         const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/create-checkout-session`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          },
           body: JSON.stringify({
             agencyId: agency.id,
-            variantId: btn.dataset.variantId,
-            successUrl: window.location.origin + '/billing.html?checkout=success',
+            plan: btn.dataset.plan,
+            email: agent.email,
           }),
         });
         if (!res.ok) throw new Error(`Edge Function returned ${res.status}`);
-        const { url } = await res.json();
-        window.location.href = url;
+        const { transaction_id, error } = await res.json();
+        if (error) throw new Error(error);
+
+        // Open Paddle's inline checkout overlay (no redirect)
+        Paddle.Checkout.open({ transactionId: transaction_id });
+
+        btn.disabled = false;
+        btn.textContent = originalText;
       } catch (err) {
         console.error(err);
         alert('Could not start checkout — check that create-checkout-session is deployed.');
         btn.disabled = false;
-        btn.textContent = 'Try again';
+        btn.textContent = originalText;
       }
     });
   });
@@ -149,12 +210,16 @@
     try {
       const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/customer-portal`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        },
         body: JSON.stringify({ agencyId: agency.id }),
       });
       if (!res.ok) throw new Error(`Edge Function returned ${res.status}`);
-      const { url } = await res.json();
-      window.location.href = url;
+      const { portal_url, error } = await res.json();
+      if (error) throw new Error(error);
+      window.location.href = portal_url;
     } catch (err) {
       console.error(err);
       alert('Could not open the billing portal — check that customer-portal is deployed.');
