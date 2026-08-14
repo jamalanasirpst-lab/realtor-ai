@@ -1,0 +1,89 @@
+<!--
+  Paddle.js integration for billing.html
+  Replace your old Lemon Squeezy checkout script/buttons with this.
+-->
+
+<!-- 1. Load Paddle.js in <head> -->
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+
+<script>
+  // 2. Initialize Paddle (sandbox for now — flip environment + token when going live)
+  Paddle.Environment.set("sandbox"); // remove this line entirely when you go live
+  Paddle.Initialize({
+    token: "test_5fcbd8a1b6ffa001d61ce3d4892", // your sandbox client-side token
+    eventCallback: function (event) {
+      // Optional: react to checkout events (e.g. redirect on completion)
+      if (event.name === "checkout.completed") {
+        console.log("Checkout completed", event.data);
+        window.location.href = "/dashboard.html?upgraded=1";
+      }
+    },
+  });
+
+  // 3. Call this when the user clicks "Upgrade to Solo/Team/Brokerage"
+  async function startCheckout(plan) {
+    const {
+      data: { session },
+    } = await supabaseClient.auth.getSession(); // however you access the current session
+    const agencyId = /* your current agency id, from app state */ window.currentAgencyId;
+    const email = session?.user?.email;
+
+    const resp = await fetch(
+      "https://ieotxbfhxtgqezxstnkc.supabase.co/functions/v1/create-checkout-session",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ plan, agency_id: agencyId, email }),
+      }
+    );
+    const { transaction_id, error } = await resp.json();
+
+    if (error) {
+      alert("Could not start checkout: " + error);
+      return;
+    }
+
+    Paddle.Checkout.open({
+      transactionId: transaction_id,
+    });
+  }
+
+  // 4. Call this for "Manage billing" / "Cancel subscription" button
+  async function openBillingPortal() {
+    const {
+      data: { session },
+    } = await supabaseClient.auth.getSession();
+    const agencyId = window.currentAgencyId;
+
+    const resp = await fetch(
+      "https://ieotxbfhxtgqezxstnkc.supabase.co/functions/v1/customer-portal",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ agency_id: agencyId }),
+      }
+    );
+    const { portal_url, error } = await resp.json();
+
+    if (error) {
+      alert("Could not open billing portal: " + error);
+      return;
+    }
+
+    window.location.href = portal_url;
+  }
+</script>
+
+<!-- 5. Example buttons -->
+<!--
+<button onclick="startCheckout('solo')">Upgrade to Solo</button>
+<button onclick="startCheckout('team')">Upgrade to Team</button>
+<button onclick="startCheckout('brokerage')">Upgrade to Brokerage</button>
+<button onclick="openBillingPortal()">Manage Billing</button>
+-->
